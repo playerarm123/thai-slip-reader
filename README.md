@@ -32,6 +32,8 @@ if (!$result->isRead) {
 $slip = $result->data;
 $slip->ref();                                  // เลขอ้างอิงธุรกรรม
 $slip->amount()->amount;                       // สตางค์ (int)
+$slip->fee();                                  // Money ค่าธรรมเนียม เป็น 0 ถ้าผู้ให้บริการไม่ส่งมา
+$slip->rawData();                              // ?array ข้อมูลดิบของผู้ให้บริการ (EasySlip: data.rawSlip) ไว้เก็บตรวจย้อนหลัง
 $slip->receiver()->accountNumber()?->matches('1234567890'); // เทียบเลขบัญชีที่ถูก mask
 $slip->sender()->accountName()?->firstNameCandidates();
 ```
@@ -43,6 +45,9 @@ $slip->sender()->accountName()?->firstNameCandidates();
 | `NOT_CONFIGURED` | ไม่มี access token ไม่ได้เรียก API |
 | `INVALID_RESPONSE` | ผู้ให้บริการตอบข้อมูลสลิปไม่ครบ |
 | อื่นๆ | code จากผู้ให้บริการ เช่น `SLIP_NOT_FOUND`, `SLIP_PENDING` |
+
+> `rawData()` มีชื่อและเลขบัญชีของลูกค้า เก็บลงฐานข้อมูลได้ แต่อย่าใส่ใน log หรือ exception message
+> `TransferSlip` serialize/unserialize ได้ (เช่น cache ไว้ระหว่างขั้น preview กับขั้นบันทึก)
 
 ## แอปแบบ single-tenant
 

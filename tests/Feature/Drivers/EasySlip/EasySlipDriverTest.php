@@ -447,6 +447,102 @@ class EasySlipDriverTest extends TestCase
         ];
     }
 
+    public function test_fee_is_read_from_raw_slip(): void
+    {
+        $body = $this->successBody();
+        $body['data']['rawSlip']['fee'] = 15.5;
+        $this->fakeVerifyBank($body);
+
+        $slip = $this->reader()->readBankQr(self::QR)->data;
+
+        $this->assertSame(1550, $slip->fee()->amount);
+        // fee แยกจากยอดโอน
+        $this->assertSame(150000, $slip->amount()->amount);
+    }
+
+    public function test_zero_fee_is_zero(): void
+    {
+        $this->fakeVerifyBank($this->successBody());
+
+        $this->assertTrue($this->reader()->readBankQr(self::QR)->data->fee()->isZero());
+    }
+
+    /**
+     * @dataProvider missingOrInvalidFees
+     */
+    #[DataProvider('missingOrInvalidFees')]
+    public function test_missing_or_invalid_fee_is_zero(bool $present, mixed $fee): void
+    {
+        $body = $this->successBody();
+        if ($present) {
+            $body['data']['rawSlip']['fee'] = $fee;
+        } else {
+            unset($body['data']['rawSlip']['fee']);
+        }
+        $this->fakeVerifyBank($body);
+
+        $result = $this->reader()->readBankQr(self::QR);
+
+        $this->assertTrue($result->isRead);
+        $this->assertTrue($result->data->fee()->isZero());
+    }
+
+    public static function missingOrInvalidFees(): array
+    {
+        return [
+            'missing' => [false, null],
+            'null' => [true, null],
+            'empty string' => [true, ''],
+            'not numeric' => [true, 'abc'],
+            'negative' => [true, -5],
+            'array' => [true, ['amount' => 5]],
+        ];
+    }
+
+    public function test_numeric_string_fee_is_read(): void
+    {
+        $body = $this->successBody();
+        $body['data']['rawSlip']['fee'] = '2.25';
+        $this->fakeVerifyBank($body);
+
+        $this->assertSame(225, $this->reader()->readBankQr(self::QR)->data->fee()->amount);
+    }
+
+    public function test_raw_data_is_the_raw_slip(): void
+    {
+        $body = $this->successBody();
+        $this->fakeVerifyBank($body);
+
+        $slip = $this->reader()->readBankQr(self::QR)->data;
+
+        $this->assertEquals($body['data']['rawSlip'], $slip->rawData());
+    }
+
+    public function test_bbl_to_true_wallet_slip_keeps_fee_and_raw_data(): void
+    {
+        $slip = $this->readBblToTrueWalletSlip()->data;
+
+        $this->assertTrue($slip->fee()->isZero());
+        $this->assertSame('0800000000', $slip->rawData()['ref1'] ?? null);
+        $this->assertSame('XXXXX1234XXX', $slip->rawData()['receiver']['account']['proxy']['account'] ?? null);
+    }
+
+    public function test_slip_survives_serialize_round_trip(): void
+    {
+        $body = $this->successBody();
+        $body['data']['rawSlip']['fee'] = 10;
+        $this->fakeVerifyBank($body);
+
+        $slip = $this->reader()->readBankQr(self::QR)->data;
+        $restored = unserialize(serialize($slip));
+
+        $this->assertEquals($slip, $restored);
+        $this->assertSame(1000, $restored->fee()->amount);
+        $this->assertEquals($body['data']['rawSlip'], $restored->rawData());
+        $this->assertSame('68370160657749I376388B35', $restored->ref());
+        $this->assertTrue($restored->receiver()->accountNumber()?->matches('0123456789'));
+    }
+
     public function test_incomplete_raw_slip_is_a_failure(): void
     {
         $body = $this->successBody();

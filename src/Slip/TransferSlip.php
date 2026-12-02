@@ -22,7 +22,14 @@ final class TransferSlip
         private SlipProvider $provider,
         private Transactor $sender,
         private Transactor $receiver,
-
+        /** @var Money ค่าธรรมเนียมการโอน เป็น 0 ถ้าผู้ให้บริการไม่ส่งมา */
+        private Money $fee,
+        /**
+         * @var array|null ข้อมูลสลิปดิบจากผู้ให้บริการ (EasySlip คือ data.rawSlip)
+         *
+         * มีชื่อและเลขบัญชีของลูกค้า ห้ามใส่ใน log หรือ exception message
+         */
+        private ?array $rawData,
     )
     {
     }
@@ -37,8 +44,20 @@ final class TransferSlip
         string $transactionDate,
         Transactor $sender,
         Transactor $receiver,
+        ?Money $fee = null,
+        ?array $rawData = null,
     ): self {
-        return new self($qrString, $ref, $amount, $transactionDate, SlipProvider::Bank, $sender, $receiver);
+        return new self(
+            $qrString,
+            $ref,
+            $amount,
+            $transactionDate,
+            SlipProvider::Bank,
+            $sender,
+            $receiver,
+            $fee ?? Money::zero(),
+            $rawData,
+        );
     }
 
     public function qrString(): string
@@ -68,5 +87,22 @@ final class TransferSlip
     public function receiver(): Transactor
     {
         return $this->receiver;
+    }
+    /**
+     * ค่าธรรมเนียมการโอน เป็น Money::zero() ถ้าผู้ให้บริการไม่ส่งมา
+     */
+    public function fee(): Money
+    {
+        // ?? รองรับ object ที่ serialize ไว้ตั้งแต่ v0.1.0 (ยังไม่มี property นี้ จึง uninitialized หลัง unserialize)
+        return $this->fee ?? Money::zero();
+    }
+    /**
+     * ข้อมูลสลิปดิบจากผู้ให้บริการ ไว้เก็บลงฐานข้อมูลเพื่อตรวจย้อนหลัง null ถ้าไม่มี
+     *
+     * มีชื่อและเลขบัญชีของลูกค้า ห้ามใส่ใน log หรือ exception message
+     */
+    public function rawData(): ?array
+    {
+        return $this->rawData ?? null;
     }
 }

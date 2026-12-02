@@ -88,7 +88,22 @@ final class EasySlipDriver implements SlipDriver
             $date,
             $this->toBankTransactor(TransactorType::Sender, $sender),
             $this->toBankTransactor(TransactorType::Receiver, $receiver),
+            $this->toFee(data_get($rawSlip, 'fee')),
+            $rawSlip,
         );
+    }
+
+    /**
+     * fee ของ v2 อยู่ที่ data.rawSlip.fee (v1 อยู่ที่ data.fee) หน่วยเป็นบาทเหมือน amount.amount
+     *
+     * ไม่ส่งมา ไม่ใช่ตัวเลข หรือติดลบ ถือว่าไม่มีค่าธรรมเนียม
+     */
+    private function toFee(mixed $fee): Money
+    {
+        if (!is_numeric($fee) || $fee < 0) {
+            return Money::zero();
+        }
+        return Money::fromMajorUnit($fee);
     }
 
     /**
