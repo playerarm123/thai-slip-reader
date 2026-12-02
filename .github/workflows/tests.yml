@@ -21,15 +21,16 @@ jobs:
     strategy:
       fail-fast: false
       # ทุกคู่ที่ composer.json บอกว่ารองรับ (PHP ^8.2, Laravel 8 - 13) และ Laravel เวอร์ชันนั้นติดตั้งได้จริง
+      # legacy = Laravel ที่หมดระยะ security support แล้ว ทุก release มี advisory ค้างที่ Composer ไม่ยอมติดตั้ง
       matrix:
         include:
-          - { php: '8.2', laravel: '8.*', testbench: '6.*' }
-          - { php: '8.2', laravel: '9.*', testbench: '7.*' }
-          - { php: '8.2', laravel: '10.*', testbench: '8.*' }
-          - { php: '8.3', laravel: '10.*', testbench: '8.*' }
-          - { php: '8.2', laravel: '11.*', testbench: '9.*' }
-          - { php: '8.3', laravel: '11.*', testbench: '9.*' }
-          - { php: '8.4', laravel: '11.*', testbench: '9.*' }
+          - { php: '8.2', laravel: '8.*', legacy: true, testbench: '6.*' }
+          - { php: '8.2', laravel: '9.*', legacy: true, testbench: '7.*' }
+          - { php: '8.2', laravel: '10.*', legacy: true, testbench: '8.*' }
+          - { php: '8.3', laravel: '10.*', legacy: true, testbench: '8.*' }
+          - { php: '8.2', laravel: '11.*', legacy: true, testbench: '9.*' }
+          - { php: '8.3', laravel: '11.*', legacy: true, testbench: '9.*' }
+          - { php: '8.4', laravel: '11.*', legacy: true, testbench: '9.*' }
           - { php: '8.2', laravel: '12.*', testbench: '10.*' }
           - { php: '8.3', laravel: '12.*', testbench: '10.*' }
           - { php: '8.4', laravel: '12.*', testbench: '10.*' }
@@ -51,6 +52,14 @@ jobs:
           composer require --dev --no-update --no-interaction
           "laravel/framework:${{ matrix.laravel }}"
           "orchestra/testbench:${{ matrix.testbench }}"
+
+      # ปิดเฉพาะ job legacy เพื่อให้ยังทดสอบได้ว่า package ใช้กับ Laravel เวอร์ชันเก่าได้
+      # job ของ Laravel ที่ยัง support อยู่ยัง block ตามปกติ ถ้ามี advisory ใหม่ CI จะแดง
+      - name: Allow Laravel versions with security advisories
+        if: matrix.legacy
+        run: |
+          jq '.config.policy.advisories.block = false' composer.json > composer.tmp.json
+          mv composer.tmp.json composer.json
 
       - name: Install dependencies
         run: composer update --prefer-dist --prefer-stable --no-interaction --no-progress
